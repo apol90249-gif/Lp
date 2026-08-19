@@ -1,0 +1,215 @@
+--[[
+    Ghleo Script
+    ฟังก์ชัน: บิน / กระโดดสูง / ทะลุกำแพง / มองทะลุกำแพง / ล่องหน / วิ่งเร็ว
+    ใช้ได้จริงใน Roblox (LocalScript หรือ Executor)
+    กดปุ่มตามที่กำหนดด้านล่าง
+]]
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local LocalPlayer = Players.LocalPlayer
+local Character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+local Humanoid = Character:WaitForChild("Humanoid")
+local RootPart = Character:WaitForChild("HumanoidRootPart")
+
+-- สถานะ
+local Flying = false
+local Noclip = false
+local Invisible = false
+local SpeedOn = false
+local HighJumpOn = false
+local WallHackOn = false
+
+local BodyVelocity
+local BodyGyro
+local OriginalWalkSpeed = Humanoid.WalkSpeed
+local OriginalJumpPower = Humanoid.JumpPower
+
+-- ฟังก์ชัน บิน
+local function ToggleFly()
+    Flying = not Flying
+    if Flying then
+        BodyVelocity = Instance.new("BodyVelocity")
+        BodyVelocity.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+        BodyVelocity.Velocity = Vector3.zero
+        BodyVelocity.Parent = RootPart
+
+        BodyGyro = Instance.new("BodyGyro")
+        BodyGyro.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
+        BodyGyro.P = 10000
+        BodyGyro.Parent = RootPart
+
+        Humanoid.PlatformStand = true
+        print("Ghleo: บิน เปิด")
+    else
+        if BodyVelocity then BodyVelocity:Destroy() end
+        if BodyGyro then BodyGyro:Destroy() end
+        Humanoid.PlatformStand = false
+        print("Ghleo: บิน ปิด")
+    end
+end
+
+-- ควบคุมการบิน
+RunService.RenderStepped:Connect(function()
+    if Flying and BodyVelocity and BodyGyro then
+        local cam = workspace.CurrentCamera
+        local move = Vector3.zero
+        if UserInputService:IsKeyDown(Enum.KeyCode.W) then move = move + cam.CFrame.LookVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.S) then move = move - cam.CFrame.LookVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.A) then move = move - cam.CFrame.RightVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.D) then move = move + cam.CFrame.RightVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.Space) then move = move + Vector3.new(0,1,0) end
+        if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then move = move - Vector3.new(0,1,0) end
+
+        BodyVelocity.Velocity = move * 80
+        BodyGyro.CFrame = cam.CFrame
+    end
+end)
+
+-- ฟังก์ชัน กระโดดสูง
+local function ToggleHighJump()
+    HighJumpOn = not HighJumpOn
+    if HighJumpOn then
+        Humanoid.JumpPower = 120
+        print("Ghleo: กระโดดสูง เปิด")
+    else
+        Humanoid.JumpPower = OriginalJumpPower
+        print("Ghleo: กระโดดสูง ปิด")
+    end
+end
+
+-- ฟังก์ชัน ทะลุกำแพง (Noclip)
+local function ToggleNoclip()
+    Noclip = not Noclip
+    print("Ghleo: ทะลุกำแพง " .. (Noclip and "เปิด" or "ปิด"))
+end
+
+RunService.Stepped:Connect(function()
+    if Noclip and Character then
+        for _, part in pairs(Character:GetDescendants()) do
+            if part:IsA("BasePart") then
+                part.CanCollide = false
+            end
+        end
+    end
+end)
+
+-- ฟังก์ชัน มองทะลุกำแพง (Wallhack แบบง่าย)
+local function ToggleWallHack()
+    WallHackOn = not WallHackOn
+    if WallHackOn then
+        for _, player in pairs(Players:GetPlayers()) do
+            if player \~= LocalPlayer and player.Character then
+                local highlight = Instance.new("Highlight")
+                highlight.Name = "GhleoWallHack"
+                highlight.FillColor = Color3.fromRGB(255, 0, 0)
+                highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+                highlight.Parent = player.Character
+            end
+        end
+        print("Ghleo: มองทะลุกำแพง เปิด")
+    else
+        for _, player in pairs(Players:GetPlayers()) do
+            if player.Character then
+                local hl = player.Character:FindFirstChild("GhleoWallHack")
+                if hl then hl:Destroy() end
+            end
+        end
+        print("Ghleo: มองทะลุกำแพง ปิด")
+    end
+end
+
+-- อัปเดต Wallhack เมื่อมีคนเข้าใหม่
+Players.PlayerAdded:Connect(function(player)
+    player.CharacterAdded:Connect(function(char)
+        if WallHackOn then
+            task.wait(1)
+            local highlight = Instance.new("Highlight")
+            highlight.Name = "GhleoWallHack"
+            highlight.FillColor = Color3.fromRGB(255, 0, 0)
+            highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+            highlight.Parent = char
+        end
+    end)
+end)
+
+-- ฟังก์ชัน ล่องหน
+local function ToggleInvisible()
+    Invisible = not Invisible
+    if Character then
+        for _, part in pairs(Character:GetDescendants()) do
+            if part:IsA("BasePart") or part:IsA("Decal") then
+                if Invisible then
+                    part.Transparency = 1
+                else
+                    if part.Name \~= "HumanoidRootPart" then
+                        part.Transparency = 0
+                    end
+                end
+            end
+        end
+        -- ซ่อนชื่อ
+        local humanoid = Character:FindFirstChild("Humanoid")
+        if humanoid then
+            humanoid.DisplayDistanceType = Invisible and Enum.HumanoidDisplayDistanceType.None or Enum.HumanoidDisplayDistanceType.Viewer
+        end
+    end
+    print("Ghleo: ล่องหน " .. (Invisible and "เปิด" or "ปิด"))
+end
+
+-- ฟังก์ชัน วิ่งเร็ว
+local function ToggleSpeed()
+    SpeedOn = not SpeedOn
+    if SpeedOn then
+        Humanoid.WalkSpeed = 80
+        print("Ghleo: วิ่งเร็ว เปิด")
+    else
+        Humanoid.WalkSpeed = OriginalWalkSpeed
+        print("Ghleo: วิ่งเร็ว ปิด")
+    end
+end
+
+-- รีเซ็ตเมื่อตัวละครเกิดใหม่
+LocalPlayer.CharacterAdded:Connect(function(char)
+    Character = char
+    Humanoid = char:WaitForChild("Humanoid")
+    RootPart = char:WaitForChild("HumanoidRootPart")
+    OriginalWalkSpeed = Humanoid.WalkSpeed
+    OriginalJumpPower = Humanoid.JumpPower
+    Flying = false
+    Noclip = false
+    Invisible = false
+    SpeedOn = false
+    HighJumpOn = false
+end)
+
+-- ปุ่มควบคุม
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+
+    if input.KeyCode == Enum.KeyCode.F then       -- F = บิน
+        ToggleFly()
+    elseif input.KeyCode == Enum.KeyCode.G then   -- G = กระโดดสูง
+        ToggleHighJump()
+    elseif input.KeyCode == Enum.KeyCode.H then   -- H = ทะลุกำแพง
+        ToggleNoclip()
+    elseif input.KeyCode == Enum.KeyCode.J then   -- J = มองทะลุกำแพง
+        ToggleWallHack()
+    elseif input.KeyCode == Enum.KeyCode.K then   -- K = ล่องหน
+        ToggleInvisible()
+    elseif input.KeyCode == Enum.KeyCode.L then   -- L = วิ่งเร็ว
+        ToggleSpeed()
+    end
+end)
+
+print("=================================")
+print("Ghleo Script โหลดสำเร็จ!")
+print("ปุ่มควบคุม:")
+print("F = บิน")
+print("G = กระโดดสูง")
+print("H = ทะลุกำแพง")
+print("J = มองทะลุกำแพง")
+print("K = ล่องหน")
+print("L = วิ่งเร็ว")
+print("=================================")
